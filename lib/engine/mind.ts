@@ -11,7 +11,7 @@ import { formatSimTime, SIM_DAY, type Agent } from "../shared/types";
 import { ACTION_TYPES, CREATOR_CHANNELS, type ActionRequest } from "./actions";
 import type { Ctx } from "./context";
 import { keywordsOf } from "./context";
-import { extractJson, type LlmFn, type LlmResult } from "./llm";
+import { extractJson, FALLBACK_MODEL, type LlmFn, type LlmResult } from "./llm";
 import { describeNeeds } from "./needs";
 import { describeItems, describeKnownPlaces, perceive } from "./perception";
 import type { MemoryRow, Store, ThoughtRow } from "./state";
@@ -184,14 +184,23 @@ export function systemPrompt() {
 export async function decide(llm: LlmFn, model: string, ctx: Ctx, a: Agent, mc: MindContext): Promise<{ decision: Decision | null; usage: LlmResult | null; error?: string }> {
   const prompt = buildPrompt(ctx, a, mc);
   let usage: LlmResult | null = null;
-  try {
-    usage = await llm({ model, system: systemPrompt(), prompt, maxOutputTokens: 900, temperature: 0.95, timeoutMs: 35000 });
-    const parsed = DecisionSchema.safeParse(extractJson(usage.text));
-    if (!parsed.success) return { decision: null, usage, error: `invalid decision: ${parsed.error.issues[0]?.message}` };
-    return { decision: parsed.data, usage };
-  } catch (e) {
-    return { decision: null, usage, error: (e as Error).message?.slice(0, 300) };
+  let spent = 0;
+  let error = "";
+  // The chosen model first; if it is slow or garbled, one attempt with a fallback model.
+  for (const [m, timeoutMs] of [[model, 16000], [FALLBACK_MODEL, 15000]] as const) {
+    if (m === model && error) continue;
+    try {
+      usage = await llm({ model: m, system: systemPrompt(), prompt, maxOutputTokens: 900, temperature: 0.95, timeoutMs, retries: 0 });
+      spent += usage.costUsd;
+      const parsed = DecisionSchema.safeParse(extractJson(usage.text));
+      if (parsed.success) return { decision: parsed.data, usage: { ...usage, costUsd: spent } };
+      error = `invalid decision from ${m}: ${parsed.error.issues[0]?.message}`;
+    } catch (e) {
+      error = `${m}: ${(e as Error).message?.slice(0, 240)}`;
+    }
+    if (m === FALLBACK_MODEL) break;
   }
+  return { decision: null, usage: usage ? { ...usage, costUsd: spent } : null, error };
 }
 
 // ---------------------------------------------------------------------------

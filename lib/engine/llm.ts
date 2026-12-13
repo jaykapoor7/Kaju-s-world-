@@ -4,6 +4,7 @@
 
 import { generateText } from "ai";
 
+export const FALLBACK_MODEL = process.env.KAJU_FALLBACK_MODEL ?? "deepseek/deepseek-v4-flash";
 export const DEFAULT_MODEL = process.env.KAJU_MODEL ?? "alibaba/qwen3.7-flash";
 export const REFLECT_MODEL = process.env.KAJU_REFLECT_MODEL ?? "deepseek/deepseek-v4-flash";
 
@@ -28,6 +29,7 @@ export interface LlmCall {
   maxOutputTokens?: number;
   temperature?: number;
   timeoutMs?: number;
+  retries?: number;
 }
 
 export interface LlmResult {
@@ -51,7 +53,7 @@ export const gatewayLlm: LlmFn = async (c) => {
       maxOutputTokens: c.maxOutputTokens ?? 900,
       temperature: c.temperature ?? 0.9,
       abortSignal: ctrl.signal,
-      maxRetries: 2,
+      maxRetries: c.retries ?? 2,
       providerOptions: {
         // Keep routine decisions quick and inexpensive; deliberation lives in the reflection text itself.
         alibaba: { enableThinking: false },
