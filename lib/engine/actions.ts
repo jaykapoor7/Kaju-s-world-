@@ -7,7 +7,7 @@
 import { findPath, positionOnPath, timePath, headingOf } from "../shared/pathing";
 import { FORMS, ITEMS, METHODS, NODES, findRecipe, resolveMaterials, type ItemKind, type Method, type StructureForm } from "../shared/rules";
 import { REGION_SIZE } from "../shared/terrain";
-import { activePresence, type Agent, type AgentAction, type Inventory, type Structure } from "../shared/types";
+import { activePresence, isDark, type Agent, type AgentAction, type Inventory, type Structure } from "../shared/types";
 import type { Ctx } from "./context";
 import { describeNeeds } from "./needs";
 import { exploredCell } from "./perception";
@@ -220,6 +220,20 @@ const NUMBER_FIELDS = ["x", "z", "qty", "minutes"] as const;
 export function normalizeRequest(raw: unknown): ActionRequest | null {
   if (!raw || typeof raw !== "object") return null;
   const r = { ...(raw as Record<string, unknown>) };
+  // Coordinates given inside "target", as {"x":..,"z":..}, [x, z] or "(x, z)".
+  const t = r.target;
+  let xy: [unknown, unknown] | null = null;
+  if (t && typeof t === "object" && !Array.isArray(t) && "x" in t) xy = [(t as { x: unknown }).x, (t as { z?: unknown; y?: unknown }).z ?? (t as { y?: unknown }).y];
+  else if (Array.isArray(t) && t.length === 2 && t.every((v) => typeof v === "number")) xy = [t[0], t[1]];
+  else if (typeof t === "string") {
+    const m = t.match(/^\s*\(?\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*\)?\s*$/);
+    if (m) xy = [m[1], m[2]];
+  }
+  if (xy && r.x == null && r.z == null) {
+    r.x = Number(xy[0]);
+    r.z = Number(xy[1]);
+    r.target = null;
+  }
   for (const k of STRING_FIELDS) {
     const v = r[k];
     if (v == null) continue;
@@ -261,6 +275,12 @@ export function startAction(ctx: Ctx, a: Agent, rawReq: ActionRequest, chained =
       }
       if (typeof req.x === "number" && typeof req.z === "number") return walk(ctx, a, [req.x, req.z], `walking to (${fmt(req.x)}, ${fmt(req.z)})`, "move_to");
       if (req.direction) return startAction(ctx, a, { ...req, type: "explore" });
+      // "water", "the river", "lake": the nearest water they can see.
+      if (/\b(water|river|stream|lake|shore)\b/i.test(req.target ?? "")) {
+        const wpos = ctx.nearestWater(a, isDark(ctx.now) ? 30 : 160);
+        if (wpos) return walk(ctx, a, [wpos.x, wpos.z], "walking to the water", "move_to");
+        return { ok: false, message: "You can't see any water from here." };
+      }
       // "move_to north-east", "towards the river to the east": treat a bare direction as exploring that way.
       const dirWord = (req.target ?? "").toLowerCase().match(/\b(north-east|north-west|south-east|south-west|northeast|northwest|southeast|southwest|north|south|east|west)\b/)?.[1];
       if (dirWord) return startAction(ctx, a, { ...req, type: "explore", target: null, direction: dirWord.replace(/^(north|south)(east|west)$/, "$1-$2"), qty: req.qty ?? 60 });

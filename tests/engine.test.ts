@@ -191,3 +191,16 @@ test("the creator walking in visible form: seen, spoken to in person, and answer
   assert.ok(answered, "an answer reaches the Sanctuary");
   void other;
 });
+
+test("destinations given as coordinates inside target, or as 'water', are understood", async () => {
+  const { normalizeRequest } = await import("../lib/engine/actions");
+  const a = normalizeRequest({ type: "move_to", target: { x: 166, z: 200 } })!;
+  assert.equal(a.x, 166);
+  assert.equal(a.z, 200);
+  assert.equal(a.target, null);
+  const b = normalizeRequest({ type: "move_to", target: "(12, 34)" })!;
+  assert.equal(b.x, 12);
+  assert.equal(b.z, 34);
+  const c = normalizeRequest({ type: "move_to", target: "N12" })!;
+  assert.equal(c.target, "N12");
+});
