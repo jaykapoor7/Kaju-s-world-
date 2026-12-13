@@ -12,7 +12,7 @@ function candidates(): string[] {
   const ref = process.env.SUPABASE_PROJECT_REF ?? "krywouqohvjrqtpkjrqf";
   const pw = encodeURIComponent(process.env.KAJU_DB_PASSWORD ?? "");
   const user = `kaju_engine.${ref}`;
-  const hosts = (process.env.KAJU_DB_HOSTS ?? "aws-1-us-east-1.pooler.supabase.com,aws-0-us-east-1.pooler.supabase.com,aws-2-us-east-1.pooler.supabase.com").split(",");
+  const hosts = (process.env.KAJU_DB_HOSTS ?? "aws-2-us-east-1.pooler.supabase.com,aws-1-us-east-1.pooler.supabase.com,aws-0-us-east-1.pooler.supabase.com").split(",");
   return hosts.map((h) => `postgres://${user}:${pw}@${h.trim()}:6543/postgres`);
 }
 

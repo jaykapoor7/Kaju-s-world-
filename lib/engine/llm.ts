@@ -42,7 +42,7 @@ export type LlmFn = (c: LlmCall) => Promise<LlmResult>;
 
 export const gatewayLlm: LlmFn = async (c) => {
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), c.timeoutMs ?? 30000);
+  const timer = setTimeout(() => ctrl.abort(), c.timeoutMs ?? 24000);
   try {
     const r = await generateText({
       model: c.model,
@@ -51,7 +51,7 @@ export const gatewayLlm: LlmFn = async (c) => {
       maxOutputTokens: c.maxOutputTokens ?? 900,
       temperature: c.temperature ?? 0.9,
       abortSignal: ctrl.signal,
-      maxRetries: 1,
+      maxRetries: 2,
       providerOptions: {
         // Keep routine decisions quick and inexpensive; deliberation lives in the reflection text itself.
         alibaba: { enableThinking: false },
@@ -61,6 +61,11 @@ export const gatewayLlm: LlmFn = async (c) => {
     const inputTokens = r.usage.inputTokens ?? 0;
     const outputTokens = r.usage.outputTokens ?? 0;
     return { text: r.text, inputTokens, outputTokens, costUsd: estimateCost(c.model, inputTokens, outputTokens), model: c.model };
+  } catch (e) {
+    // Surface the provider's real reason rather than a generic abort.
+    const err = e as Error & { lastError?: Error; errors?: Error[]; statusCode?: number };
+    const inner = err.lastError ?? err.errors?.[err.errors.length - 1];
+    throw new Error(inner ? `${err.message} (${inner.message})` : err.message);
   } finally {
     clearTimeout(timer);
   }

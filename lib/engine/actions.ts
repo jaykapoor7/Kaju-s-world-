@@ -209,7 +209,42 @@ function approach(ctx: Ctx, a: Agent, t: { x: number; z: number; label: string }
 // ---------------------------------------------------------------------------
 // Start an action (validation + scheduling, or immediate effect).
 
-export function startAction(ctx: Ctx, a: Agent, req: ActionRequest, chained = false): ActionResult {
+const STRING_FIELDS = ["type", "target", "direction", "item", "method", "form", "name", "title", "text", "channel"] as const;
+const NUMBER_FIELDS = ["x", "z", "qty", "minutes"] as const;
+
+/** Models occasionally return numbers, arrays or objects where text is expected; coerce rather than crash. */
+export function normalizeRequest(raw: unknown): ActionRequest | null {
+  if (!raw || typeof raw !== "object") return null;
+  const r = { ...(raw as Record<string, unknown>) };
+  for (const k of STRING_FIELDS) {
+    const v = r[k];
+    if (v == null) continue;
+    if (typeof v === "string") continue;
+    if (typeof v === "number" || typeof v === "boolean") r[k] = String(v);
+    else if (Array.isArray(v)) r[k] = v.map((x) => (typeof x === "string" ? x : JSON.stringify(x))).join(" ");
+    else r[k] = JSON.stringify(v);
+  }
+  if (typeof r.target === "string" && /^\d+$/.test(r.target)) r.target = `N${r.target}`;
+  for (const k of NUMBER_FIELDS) {
+    const v = r[k];
+    if (v == null) continue;
+    const n = typeof v === "number" ? v : Number(v);
+    r[k] = Number.isFinite(n) ? n : null;
+  }
+  if (r.to != null) r.to = (Array.isArray(r.to) ? r.to : [r.to]).map((x) => String(x));
+  if (r.items != null) {
+    if (!Array.isArray(r.items)) {
+      r.items = typeof r.items === "object" ? Object.entries(r.items as Record<string, unknown>).map(([item, qty]) => ({ item, qty: Number(qty) || 1 })) : null;
+    } else {
+      r.items = (r.items as unknown[]).map((x) => (typeof x === "string" ? { item: x, qty: 1 } : { item: String((x as { item?: unknown }).item ?? ""), qty: Number((x as { qty?: unknown }).qty) || 1 }));
+    }
+  }
+  if (typeof r.accept === "string") r.accept = /^(yes|true|accept)/i.test(r.accept as string);
+  return r as unknown as ActionRequest;
+}
+
+export function startAction(ctx: Ctx, a: Agent, rawReq: ActionRequest, chained = false): ActionResult {
+  const req = normalizeRequest(rawReq);
   if (!req || !req.type) return { ok: false, message: "You hesitate, unsure what to do." };
   const type = req.type;
   const tgt = resolveTarget(ctx, a, req.target);

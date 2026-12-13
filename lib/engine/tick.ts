@@ -143,13 +143,19 @@ export async function tickWorld(store: Store, worldId: string, opts: TickOptions
         ctx.event({ type: "world_paused", actors: [], summary: "Today's thinking budget is spent. The world holds still until it renews, rather than pretending to live.", significance: 2 });
         break;
       }
-      const results = await Promise.all(
-        ready.map(async (a) => {
-          const mc = await gatherMindContext(store, ctx, a);
-          const r = await decide(opts.llm, model, ctx, a, mc);
-          return { a, mc, ...r };
-        }),
-      );
+      // A few minds at a time: gentle on provider rate limits.
+      const results: ({ a: Agent; mc: Awaited<ReturnType<typeof gatherMindContext>> } & Awaited<ReturnType<typeof decide>>)[] = [];
+      for (let i = 0; i < ready.length; i += 3) {
+        const batch = await Promise.all(
+          ready.slice(i, i + 3).map(async (a) => {
+            const mc = await gatherMindContext(store, ctx, a);
+            const r = await decide(opts.llm, model, ctx, a, mc);
+            return { a, mc, ...r };
+          }),
+        );
+        results.push(...batch);
+        if (Date.now() - started > maxMs * 0.6) break;
+      }
       for (const r of results) {
         if (r.usage) {
           spent += r.usage.costUsd;
@@ -163,7 +169,13 @@ export async function tickWorld(store: Store, worldId: string, opts: TickOptions
           ctx.touchAgent(r.a);
           continue;
         }
-        applyDecision(ctx, r.a, r.decision, r.usage?.model ?? model);
+        try {
+          applyDecision(ctx, r.a, r.decision, r.usage?.model ?? model);
+        } catch (e) {
+          errors.push(`apply #${r.a.ordinal}: ${(e as Error).message}`);
+          r.a.nextDecisionSim = now + 120;
+          ctx.touchAgent(r.a);
+        }
       }
     }
 
