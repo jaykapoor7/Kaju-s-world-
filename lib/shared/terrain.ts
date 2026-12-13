@@ -242,7 +242,7 @@ export function createTerrain(seed: number, edits: TerrainEdit[] = []): Terrain 
     if (carve > 0) h = h * (1 - carve) + (p.bed - 0.3 * carve) * carve;
 
     // Lake basin with an irregular shoreline.
-    const ld = Math.hypot(x - lake.x, z - lake.z) / (lake.r * (1 + 0.18 * n4(x / 50, z / 50)));
+    const ld = Math.hypot(x - lake.x, z - lake.z) / (lake.r * (1 + 0.26 * n4(x / 60, z / 60) + 0.1 * n4(x / 21 + 40, z / 21)));
     if (ld < 1.6) {
       const shore = smooth(0.82, 1.45, ld);
       const depth = WATER_LEVEL - 4.5 * (1 - Math.min(1, ld) ** 2) - 0.2;
@@ -295,7 +295,7 @@ export function createTerrain(seed: number, edits: TerrainEdit[] = []): Terrain 
   const waterSurfaceAt = (x: number, z: number): number | null => {
     const h = heightAt(x, z);
     const ld = Math.hypot(x - lake.x, z - lake.z) / lake.r;
-    if (ld < 1.7 && h < WATER_LEVEL) return WATER_LEVEL;
+    if (ld < 2.0 && h < WATER_LEVEL) return WATER_LEVEL;
     const { d, p } = riverDistance(x, z);
     if (d < p.width * 0.5 + 1.5) {
       const surf = Math.max(p.bed + 0.75, p.t >= 0.99 ? WATER_LEVEL - 0.05 : -Infinity);
@@ -312,7 +312,7 @@ export function createTerrain(seed: number, edits: TerrainEdit[] = []): Terrain 
     const s = waterSurfaceAt(x, z);
     if (s !== null) {
       const ld = Math.hypot(x - lake.x, z - lake.z) / lake.r;
-      return ld < 1.7 ? "lake" : "river";
+      return ld < 2.0 ? "lake" : "river";
     }
     const h = heightAt(x, z);
     const m = moistureAt(x, z);

@@ -270,3 +270,7 @@ insert into worlds (id, name, kind, seed, status) values
   ('genesis', 'Kaju''s World', 'canonical', 20261213, 'unborn'),
   ('sandbox', 'Test World (disposable)', 'test', 4242, 'unborn')
 on conflict (id) do nothing;
+
+-- Engine role (password set out of band, never committed):
+--   create role kaju_engine login password '...';
+--   grants on public tables/sequences, policy engine_all on every table, execute on realtime.send.
