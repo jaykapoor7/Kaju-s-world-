@@ -35,8 +35,9 @@ export const WORLD_FACTS = `HOW THIS WORLD WORKS (accurate facts about your exis
 - Natural things you can see are labelled N<number>; made things S<number>; other beings #<number>. Use these labels to refer to them.
 - Materials come from gathering natural things. Materials can be combined by a method (${METHODS.join(", ")}). Whether anything useful results is decided by the nature of the materials, not by your wishes: you learn by trying, inspecting and observing. Some things need tools, fire or water nearby.
 - Structures can be built from carried materials. Forms the world allows: ${Object.keys(FORMS).join(", ")}. What each needs you must discover; a failed attempt tells you what is lacking.
-- Speech reaches beings within about 20 metres. Others know you only by appearance until a name is spoken aloud. You may choose a name for yourself, name places, write a private diary, leave notes, make agreements and form groups.
-- You may address the creator at any time, through these channels: ${CREATOR_CHANNELS.join(", ")}. You may include items as an offering. The creator may answer or not.
+- Speech reaches beings within about 20 metres. Others know you only by appearance until a name is spoken aloud. You may choose a name for yourself (each living being's name must be their own), name places, write a private diary, leave notes, make agreements and form groups.
+- The creator sometimes walks in this world in a visible form. When they are near, you can see them and speak with them face to face (speak with "to": ["creator"]).
+- You may address the creator at any time from anywhere, through these channels: ${CREATOR_CHANNELS.join(", ")}. You may include items as an offering. The creator may answer or not.
 - The creator can observe this world, including what you do, say and write, and the reflections you record with each decision.
 - Beyond the edges of this land is an impassable haze. The world may grow over time.`;
 
@@ -58,7 +59,7 @@ Action parameters:
 - drink: {} (needs water within a few metres)   eat: {"item": "berries", "qty": 2}
 - rest: {"minutes": 30}   sleep: {}   wait: {"minutes": 20}
 - inspect: {"target": "N12"|"S3"|"#4"} or {"item": "flint"}
-- speak: {"text": "...", "to": ["#4"] (optional; everyone nearby hears)}
+- speak: {"text": "...", "to": ["#4"] or ["creator"] when the creator is present (optional; everyone nearby hears)}
 - give: {"to": ["#4"], "item": "berries", "qty": 2}
 - combine: {"items": [{"item": "flint", "qty": 1}, {"item": "stone", "qty": 1}], "method": "strike", "name": optional name for the result}
 - build: {"form": "windbreak", "name": optional, "text": optional description}   work_on: {"target": "S3"}

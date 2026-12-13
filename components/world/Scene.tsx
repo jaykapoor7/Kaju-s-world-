@@ -14,14 +14,31 @@ import { Animals, GroundCover, ResourceNodes, WindDriver } from "./Nature";
 import { Inhabitants, livePos } from "./Inhabitants";
 import { Structures } from "./Structures";
 import { Clouds, Precipitation } from "./Weather";
+import { WalkRig } from "./Walk";
+import { cameraState, walker } from "@/lib/client/walk";
 
-export const cameraState = { x: 256, z: 256, yaw: 0, dist: 300 };
+export { cameraState };
 
 function CameraRig({ terrain }: { terrain: Terrain }) {
   const controls = useRef<OrbitImpl>(null);
   const { camera } = useThree();
   const fly = useRef<{ from: THREE.Vector3; to: THREE.Vector3; camFrom: THREE.Vector3; camTo: THREE.Vector3; t: number } | null>(null);
   const lastFly = useRef(0);
+  const walk = useWorld((s) => s.walk);
+  const wasWalking = useRef(false);
+  useEffect(() => {
+    // Returning from a walk: hover just above where the walker stands.
+    if (walk) {
+      wasWalking.current = true;
+      return;
+    }
+    if (!wasWalking.current || !controls.current) return;
+    wasWalking.current = false;
+    const c = controls.current;
+    c.target.set(walker.x, walker.y + 1, walker.z);
+    camera.position.set(walker.x + Math.sin(walker.yaw) * 30, walker.y + 22, walker.z + Math.cos(walker.yaw) * 30);
+    c.update();
+  }, [walk, camera]);
   useEffect(() => {
     // Open on a gentle aerial view over the valley, centred on the inhabitants if any exist.
     const s = useWorld.getState();
@@ -38,6 +55,7 @@ function CameraRig({ terrain }: { terrain: Terrain }) {
     const c = controls.current;
     if (!c) return;
     const s = useWorld.getState();
+    if (s.walk) return; // the walk rig drives the camera
     // Fly-to requests (minimap clicks, selecting from the list, inspecting history).
     if (s.flyTo && s.flyTo.t !== lastFly.current) {
       lastFly.current = s.flyTo.t;
@@ -80,6 +98,7 @@ function CameraRig({ terrain }: { terrain: Terrain }) {
     <OrbitControls
       ref={controls as never}
       makeDefault
+      enabled={!walk}
       enableDamping
       dampingFactor={0.08}
       minDistance={4}
@@ -127,6 +146,7 @@ export function WorldScene() {
       <Clouds />
       <Precipitation />
       <CameraRig terrain={terrain} />
+      <WalkRig terrain={terrain} />
     </Canvas>
   );
 }

@@ -1,4 +1,5 @@
 "use client";
+import { SheetHandle } from "./SheetHandle";
 import { useEffect, useMemo, useState } from "react";
 import { useWorld } from "@/lib/client/world-store";
 import { agentLabel } from "@/lib/client/labels";
@@ -29,6 +30,7 @@ export function HistoryPanel() {
   }, [events]);
   return (
     <div className="panel glass">
+      <SheetHandle />
       <div className="panel-head">
         <div>
           <h2>History</h2>
@@ -149,6 +151,7 @@ export function SocietyPanel() {
   };
   return (
     <div className="panel glass wide society">
+      <SheetHandle />
       <div className="panel-head">
         <div>
           <h2>Society</h2>
@@ -254,6 +257,7 @@ export function AboutPanel() {
   const events = useWorld((s) => s.events);
   return (
     <div className="panel left glass">
+      <SheetHandle />
       <div className="panel-head">
         <div>
           <h2>{world.kind === "canonical" ? "Kaju's World" : "Test world"}</h2>

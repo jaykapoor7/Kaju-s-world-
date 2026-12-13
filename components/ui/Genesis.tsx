@@ -4,6 +4,8 @@ import { useWorld, creatorCall } from "@/lib/client/world-store";
 import { useToast } from "./KajuApp";
 import { KeyEntry } from "./Creator";
 
+const FIRST_WORDS = "Welcome. You have no names yet. If you wish, each of you may choose your own.";
+
 /** Before the beginning. Only the creator can start Genesis, and only once. */
 export function GenesisVeil() {
   const world = useWorld((s) => s.world)!;
@@ -11,6 +13,7 @@ export function GenesisVeil() {
   const [pop, setPop] = useState(10);
   const [first, setFirst] = useState("Kaju");
   const [speed, setSpeed] = useState(4);
+  const [words, setWords] = useState(FIRST_WORDS);
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const toast = useToast((s) => s.show);
@@ -25,7 +28,7 @@ export function GenesisVeil() {
   const begin = async () => {
     setBusy(true);
     try {
-      await creatorCall("genesis", { population: pop, firstName: first.trim() || null, speed });
+      await creatorCall("genesis", { population: pop, firstName: first.trim() || null, speed, firstWords: words.trim() });
       toast("They exist.");
       await useWorld.getState().load(world.id);
     } catch (e) {
@@ -59,6 +62,10 @@ export function GenesisVeil() {
               <label className="small">
                 Name for the first being
                 <input className="field" value={first} onChange={(e) => setFirst(e.target.value)} placeholder="(leave empty: no name)" />
+              </label>
+              <label className="small" style={{ gridColumn: "1 / -1" }}>
+                Your first words to them (optional; every being hears them as they wake)
+                <textarea className="field" rows={3} value={words} onChange={(e) => setWords(e.target.value)} placeholder="Say nothing, and they wake in silence." />
               </label>
               <label className="small" style={{ gridColumn: "1 / -1" }}>
                 Time flows at {speed}× real time ({(24 / speed).toFixed(1)} real hours per day)

@@ -132,6 +132,8 @@ export interface CreatorInbound {
   channel: string;
   body: string;
   items: Record<string, number> | null;
+  x?: number | null; // where spoken words were said, for in-person speech
+  z?: number | null;
 }
 
 // Storage abstraction: Postgres in production, in-memory for tests.

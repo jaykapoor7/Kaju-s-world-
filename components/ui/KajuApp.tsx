@@ -11,9 +11,11 @@ import { InspectCard } from "./Inspect";
 import { GenesisVeil } from "./Genesis";
 import { HistoryPanel, SocietyPanel, AboutPanel } from "./Panels";
 import { SanctuaryPanel } from "./Sanctuary";
-import { CreatorPanel } from "./Creator";
+import { CreatorPanel, PlacementHandler } from "./Creator";
 import { Icon } from "./Icon";
 import { Ambience } from "./Ambience";
+import { WalkHud, startWalking } from "./WalkHud";
+import { PresenceSyncLoader } from "./PresenceSyncLoader";
 
 const WorldScene = dynamic(() => import("../world/Scene").then((m) => m.WorldScene), { ssr: false });
 
@@ -32,6 +34,7 @@ export function KajuApp() {
   const world = useWorld((s) => s.world);
   const ui = useWorld((s) => s.ui);
   const selected = useWorld((s) => s.selected);
+  const walk = useWorld((s) => s.walk);
   const toast = useToast((s) => s.msg);
 
   useEffect(() => {
@@ -46,6 +49,7 @@ export function KajuApp() {
       const s = useWorld.getState();
       if (e.key === "h") s.setUi({ hidden: !s.ui.hidden });
       if (e.key === "Escape") s.set({ selected: null, following: false, inspect: null, ui: { ...s.ui, panel: null } });
+      if (e.key === "g" && s.world?.status === "alive") (s.walk ? s.set({ walk: null }) : startWalking());
       if (e.key === "f") void toggleFullscreen();
       if (e.key === "m") s.setUi({ minimap: !s.ui.minimap });
     };
@@ -61,10 +65,12 @@ export function KajuApp() {
       {world && !ui.hidden && (
         <>
           <Hud />
-          {!(selected || ui.panel) || !isNarrow() ? <Population /> : null}
-          {ui.minimap && ui.panel !== "sanctuary" && ui.panel !== "society" && <Minimap shifted={!!selected || ui.panel === "history"} />}
+          {!walk && (!(selected || ui.panel) || !isNarrow()) ? <Population /> : null}
+          {ui.minimap && !(walk && isNarrow()) && ui.panel !== "sanctuary" && ui.panel !== "society" && <Minimap shifted={!!selected || ui.panel === "history"} />}
+          {walk && <WalkHud />}
           {selected && <FollowPanel key={selected} id={selected} />}
           <InspectCard />
+          <PlacementHandler />
           {ui.panel === "history" && <HistoryPanel />}
           {ui.panel === "society" && <SocietyPanel />}
           {ui.panel === "sanctuary" && <SanctuaryPanel />}
@@ -79,6 +85,7 @@ export function KajuApp() {
       )}
       {world?.status === "unborn" && <GenesisVeil />}
       {ui.sound && <Ambience />}
+      {walk?.visible && <PresenceSyncLoader />}
       {toast && <div className="toast glass">{toast}</div>}
     </>
   );
@@ -110,6 +117,8 @@ function Hud() {
   const unread = useWorld((s) => s.unread);
   const creatorKey = useWorld((s) => s.creatorKey);
   const live = useWorld((s) => s.live);
+  const walk = useWorld((s) => s.walk);
+  const selected = useWorld((s) => s.selected);
   const [, force] = useState(0);
   useEffect(() => {
     const t = setInterval(() => force((x) => x + 1), 1000);
@@ -137,7 +146,12 @@ function Hud() {
           </span>
         </div>
       </div>
-      <div className="toolbar glass">
+      {!(isNarrow() && (selected || ui.panel)) && <div className="toolbar glass">
+        {world.status === "alive" && (
+          <button className={`icon-btn ${walk ? "on" : ""}`} title="Walk in the world (g)" onClick={() => (walk ? useWorld.getState().set({ walk: null }) : startWalking())}>
+            <Icon name="walk" />
+          </button>
+        )}
         <button className={`icon-btn ${ui.panel === "history" ? "on" : ""}`} title="History" onClick={() => toggle("history")}>
           <Icon name="scroll" />
         </button>
@@ -163,7 +177,7 @@ function Hud() {
         <button className="icon-btn" title="Hide interface (h)" onClick={() => useWorld.getState().setUi({ hidden: true })}>
           <Icon name="eyeoff" />
         </button>
-      </div>
+      </div>}
     </div>
   );
 }
@@ -171,7 +185,7 @@ function Hud() {
 function Population() {
   const agents = useWorld((s) => s.agents);
   const selected = useWorld((s) => s.selected);
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(() => !isNarrow());
   if (!agents.length) return null;
   const alive = agents.filter((a) => a.status !== "departed");
   return (

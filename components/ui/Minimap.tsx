@@ -6,7 +6,7 @@ import { useWorld } from "@/lib/client/world-store";
 import { baseColors } from "../world/palette";
 import { GRID } from "@/lib/shared/terrain";
 import { livePos } from "../world/Inhabitants";
-import { cameraState } from "../world/Scene";
+import { cameraState } from "@/lib/client/walk";
 
 const SIZE = 168;
 

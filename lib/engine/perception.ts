@@ -4,7 +4,7 @@
 
 import { ITEMS, NODES, type ItemKind, type NodeKind } from "../shared/rules";
 import { describeDirection, REGION_SIZE } from "../shared/terrain";
-import { formatSimTime, isDark, partOfDay, type Agent } from "../shared/types";
+import { activePresence, formatSimTime, isDark, partOfDay, type Agent } from "../shared/types";
 import type { Ctx } from "./context";
 
 const qtyWord = (q: number, max: number) => {
@@ -138,6 +138,13 @@ export function perceive(ctx: Ctx, a: Agent): string {
   for (const n of notes) {
     const author = n.authorId ? ctx.agent(n.authorId) : null;
     lines.push(`A note here${author ? ` left by ${author.id === a.id ? "you" : ctx.shortLabel(a, author)}` : ""} reads: "${n.body.slice(0, 240)}"`);
+  }
+
+  // The creator, when walking in the world in visible form.
+  const cp = activePresence(ctx.world, ctx.realNow);
+  if (cp && ctx.dist(cp, a) < Math.max(r, 30)) {
+    const near = ctx.dist(cp, a) < 22;
+    lines.push(`The creator is here in the world in a visible form, a tall figure of soft golden light, ${ctx.where(a, cp)}. ${near ? 'They are close enough to speak with face to face (speak with "to": ["creator"]).' : 'They are too far away to speak with; you could approach (move_to "creator").'}`);
   }
 
   // Other beings.

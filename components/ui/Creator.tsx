@@ -1,4 +1,5 @@
 "use client";
+import { SheetHandle } from "./SheetHandle";
 import { useEffect, useState } from "react";
 import { create } from "zustand";
 import { useWorld, creatorCall } from "@/lib/client/world-store";
@@ -6,7 +7,7 @@ import { agentLabel, itemLabel, nodeLabel } from "@/lib/client/labels";
 import { ITEM_KINDS, NODES } from "@/lib/shared/rules";
 import { useToast } from "./KajuApp";
 
-type Placing = { action: "resource" | "mystery" | "spawn"; kind?: string; description?: string; name?: string } | null;
+type Placing = { action: "resource" | "mystery" | "spawn" | "carry"; kind?: string; description?: string; name?: string; agent?: string; label?: string } | null;
 export const usePlacing = create<{ mode: Placing; set: (m: Placing) => void }>((set) => ({ mode: null, set: (mode) => set({ mode }) }));
 
 export function KeyEntry({ dark }: { dark?: boolean }) {
@@ -50,25 +51,10 @@ export function CreatorPanel() {
   const toast = useToast((s) => s.show);
   const placing = usePlacing();
 
-  // Placement: the next click on the land performs the chosen power there.
-  const inspect = useWorld((s) => s.inspect);
-  useEffect(() => {
-    const m = usePlacing.getState().mode;
-    if (!m || !inspect) return;
-    usePlacing.getState().set(null);
-    const body: Record<string, unknown> = { x: inspect.x, z: inspect.z };
-    if (m.action === "resource") body.kind = m.kind;
-    if (m.action === "mystery") body.description = m.description;
-    if (m.action === "spawn" && m.name) body.name = m.name;
-    creatorCall(m.action, body)
-      .then(() => toast(m.action === "spawn" ? "A new being has come into existence." : "It is done."))
-      .catch((e) => toast(e.message))
-      .finally(() => useWorld.getState().set({ inspect: null }));
-  }, [inspect, toast]);
-
   const close = () => useWorld.getState().setUi({ panel: null });
   return (
     <div className="panel left glass creator">
+      <SheetHandle />
       <div className="panel-head">
         <div>
           <h2>Creator</h2>
@@ -99,14 +85,6 @@ export function CreatorPanel() {
             ))}
           </div>
           <div className="panel-body">
-            {placing.mode && (
-              <div className="place-hint">
-                Click the land to place {placing.mode.action === "resource" ? nodeLabel(placing.mode.kind!) : placing.mode.action === "spawn" ? "a new being" : "the object"} ·{" "}
-                <a style={{ textDecoration: "underline", cursor: "pointer" }} onClick={() => placing.set(null)}>
-                  cancel
-                </a>
-              </div>
-            )}
             {tab === "speak" && <Speak />}
             {tab === "time" && (
               <>
@@ -289,5 +267,36 @@ function Speak() {
         Send {to.length ? `to ${to.length}` : "to everyone"}
       </button>
     </>
+  );
+}
+
+/** The next tap on the land carries out a chosen power there (always mounted). */
+export function PlacementHandler() {
+  const placing = usePlacing();
+  const toast = useToast((s) => s.show);
+  const inspect = useWorld((s) => s.inspect);
+  useEffect(() => {
+    const m = usePlacing.getState().mode;
+    if (!m || !inspect) return;
+    usePlacing.getState().set(null);
+    const body: Record<string, unknown> = { x: inspect.x, z: inspect.z };
+    if (m.action === "resource") body.kind = m.kind;
+    if (m.action === "mystery") body.description = m.description;
+    if (m.action === "spawn" && m.name) body.name = m.name;
+    if (m.action === "carry") body.agent = m.agent;
+    creatorCall(m.action, body)
+      .then(() => toast(m.action === "spawn" ? "A new being has come into existence." : m.action === "carry" ? `You set ${m.label ?? "them"} down.` : "It is done."))
+      .catch((e) => toast(e.message))
+      .finally(() => useWorld.getState().set({ inspect: null }));
+  }, [inspect, toast]);
+  if (!placing.mode) return null;
+  const what = placing.mode.action === "resource" ? nodeLabel(placing.mode.kind!) : placing.mode.action === "spawn" ? "a new being" : placing.mode.action === "carry" ? placing.mode.label ?? "them" : "the object";
+  return (
+    <div className="place-hint">
+      Tap the land to {placing.mode.action === "carry" ? "set down" : "place"} {what} ·{" "}
+      <a style={{ textDecoration: "underline", cursor: "pointer" }} onClick={() => placing.set(null)}>
+        cancel
+      </a>
+    </div>
   );
 }

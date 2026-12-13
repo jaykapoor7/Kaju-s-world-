@@ -76,6 +76,7 @@ interface State {
   ui: { hidden: boolean; panel: null | "history" | "society" | "sanctuary" | "creator" | "about"; tab: string; minimap: boolean; sound: boolean };
   creatorKey: string | null;
   flyTo: { x: number; z: number; dist?: number; t: number } | null;
+  walk: { visible: boolean } | null; // the creator walking in the world (null = observing from above)
   live: boolean;
   set: (p: Partial<State>) => void;
   setUi: (p: Partial<State["ui"]>) => void;
@@ -105,9 +106,10 @@ export const useWorld = create<State>((set, get) => ({
   following: false,
   hovered: null,
   inspect: null,
-  ui: { hidden: false, panel: null, tab: "now", minimap: true, sound: false },
+  ui: { hidden: false, panel: null, tab: "now", minimap: typeof window === "undefined" || window.innerWidth > 720, sound: false },
   creatorKey: typeof window !== "undefined" ? window.localStorage.getItem("kaju.creatorKey") : null,
   flyTo: null,
+  walk: null,
   live: false,
   set: (p) => set(p),
   setUi: (p) => set({ ui: { ...get().ui, ...p } }),

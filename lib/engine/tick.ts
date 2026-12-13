@@ -9,13 +9,14 @@
 //   7. broadcasts what changed to anyone watching
 
 import { ITEMS, type ItemKind } from "../shared/rules";
-import { simNow, type Agent, type World } from "../shared/types";
+import { activePresence, simNow, type Agent, type World } from "../shared/types";
 import { completeAction, interruptAction, resolveTarget, startAction } from "./actions";
 import { Ctx } from "./context";
 import { updateEnvironment } from "./environment";
 import { DEFAULT_MODEL, REFLECT_MODEL, type LlmFn } from "./llm";
 import { decide, gatherMindContext, reflect, type Decision } from "./mind";
 import { updateNeeds, wakeTime } from "./needs";
+import { sightRadius } from "./perception";
 import type { Store, WorldState } from "./state";
 
 export const DAILY_BUDGET_USD = Number(process.env.KAJU_DAILY_BUDGET_USD ?? "0.16");
@@ -78,22 +79,45 @@ export async function tickWorld(store: Store, worldId: string, opts: TickOptions
     const now = simNow(w.clock, realMs);
     const prev = w.lastTickSim ?? now;
     const ctx = new Ctx(state, now);
+    ctx.realNow = realMs;
     updateEnvironment(ctx, prev);
 
     // Creator messages and gifts.
     const inbound = await store.undeliveredCreatorMessages(worldId);
     for (const m of inbound) {
-      const targets = m.toKind === "all" ? state.agents.filter((a) => a.status !== "departed") : state.agents.filter((a) => m.toIds.includes(a.id));
+      const spoken = m.channel === "spoken" && m.x != null && m.z != null;
+      let targets = m.toKind === "all" ? state.agents.filter((a) => a.status !== "departed") : state.agents.filter((a) => m.toIds.includes(a.id));
+      // Words said aloud in person reach only those within earshot who are awake.
+      if (spoken) targets = targets.filter((a) => a.status === "awake" && ctx.dist(a, { x: m.x!, z: m.z! }) < 25);
       for (const a of targets) {
-        let text = m.channel === "announcement" || m.toKind === "all" ? `The creator's voice reaches everyone: "${m.body}"` : `The creator speaks to you alone: "${m.body}"`;
+        const addressed = m.toKind !== "all";
+        let text = spoken
+          ? `The creator, standing ${ctx.where(a, { x: m.x!, z: m.z! })} in visible form, says${addressed ? " to you" : " aloud"}: "${m.body}"`
+          : m.channel === "announcement" || m.toKind === "all"
+            ? `The creator's voice reaches everyone: "${m.body}"`
+            : `The creator speaks to you alone: "${m.body}"`;
         if (m.items && Object.keys(m.items).length) {
           for (const [k, q] of Object.entries(m.items)) if (k in ITEMS) ctx.add(a.inventory, k as ItemKind, q);
-          text += ` Gifts appear beside you: ${ctx.describeInventory(m.items)}.`;
+          text += spoken ? ` The creator hands you ${ctx.describeInventory(m.items)}.` : ` Gifts appear beside you: ${ctx.describeInventory(m.items)}.`;
         }
         ctx.stimulus(a, { kind: "creator", text, urgent: true });
         ctx.memory(a, "creator", text, 7);
       }
       state.deliveredMessageIds.push(m.id);
+    }
+
+    // The creator appearing in visible form is noticed by those who can see it.
+    const cp = activePresence(w, realMs);
+    if (cp) {
+      for (const a of state.agents) {
+        if (a.status !== "awake" || a.knowledge.creatorSeen === cp.since) continue;
+        if (ctx.dist(cp, a) > sightRadius(ctx, a)) continue;
+        a.knowledge.creatorSeen = cp.since;
+        const text = `The creator has appeared in the world in a visible form: a tall figure of soft golden light, ${ctx.where(a, cp)}.`;
+        ctx.stimulus(a, { kind: "creator", text, urgent: true });
+        ctx.memory(a, "creator", `I saw the creator appear in the world in visible form, a tall figure of golden light.`, 7);
+        ctx.event({ type: "creator_seen", actors: [a.id], x: a.x, z: a.z, summary: `${ctx.publicName(a)} saw the creator walking in the world.`, significance: 3 });
+      }
     }
 
     // Bodies and actions.

@@ -32,6 +32,7 @@ export function keywordsOf(...texts: (string | null | undefined)[]): string[] {
 export class Ctx {
   terrain: Terrain;
   rand: () => number;
+  realNow = Date.now(); // real time of this tick, for things measured in real time (the creator's presence)
   constructor(public state: WorldState, public now: number) {
     this.terrain = terrainFor(state.world.seed);
     this.rand = mulberry32(hashString(`${state.world.id}:${Math.floor(now)}`));

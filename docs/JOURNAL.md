@@ -21,3 +21,21 @@
 - Visual checks were done with a headless browser on a disposable fixture
   snapshot (scratch only, never deployed).
 - Genesis of the canonical world is left for the creator to begin.
+
+## 2026-12-13: walking among them
+
+- The free AI Gateway tier refuses DeepSeek, so the fallback and reflection
+  models failed silently at first. Switched to Gemini 2.5 Flash-Lite (fallback)
+  and Qwen 3.5 Flash (reflections), both verified live.
+- Two test beings independently chose the name "Elara". Names are now unique
+  among the living (a world rule, explained to them when it applies).
+- Added walking: a third-person camera following a figure of golden light, a
+  touch joystick, and an optional visible presence the engine knows about.
+  Inhabitants perceive it, hear words said aloud nearby, receive gifts by hand,
+  and can answer face to face. Covered by a new engine test.
+- Creator powers on each being: bless and carry, recorded as history.
+- The Now tab now says plainly what a being is thinking, doing and trying to do,
+  and what just happened, in their own words where they gave them.
+- Phone layout: solid bottom sheets with an expand handle, wrapped tabs, a
+  vertical toolbar that steps aside when a sheet is open, collapsed population
+  chips, and a smaller map that starts closed.

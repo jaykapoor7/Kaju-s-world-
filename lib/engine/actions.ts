@@ -7,7 +7,7 @@
 import { findPath, positionOnPath, timePath, headingOf } from "../shared/pathing";
 import { FORMS, ITEMS, METHODS, NODES, findRecipe, resolveMaterials, type ItemKind, type Method, type StructureForm } from "../shared/rules";
 import { REGION_SIZE } from "../shared/terrain";
-import type { Agent, AgentAction, Inventory, Structure } from "../shared/types";
+import { activePresence, type Agent, type AgentAction, type Inventory, type Structure } from "../shared/types";
 import type { Ctx } from "./context";
 import { describeNeeds } from "./needs";
 import { exploredCell } from "./perception";
@@ -127,6 +127,10 @@ export function resolveTarget(ctx: Ctx, me: Agent, t: string | null | undefined)
     return a ? { kind: "agent", a, x: a.x, z: a.z, label: ctx.shortLabel(me, a) } : null;
   }
   const low = s.toLowerCase();
+  if (/^(the )?creator$/.test(low)) {
+    const cp = activePresence(ctx.world, ctx.realNow);
+    return cp && ctx.dist(cp, me) < 60 ? { kind: "place", x: cp.x, z: cp.z, label: "the creator" } : null;
+  }
   // A name they know for someone.
   for (const o of ctx.state.agents) {
     if (o.id === me.id) continue;
@@ -501,6 +505,8 @@ export function startAction(ctx: Ctx, a: Agent, rawReq: ActionRequest, chained =
     case "name_self": {
       const name = (req.name ?? req.text ?? "").trim().replace(/[^\p{L}\p{M}' -]/gu, "").slice(0, 24);
       if (name.length < 2) return { ok: false, message: "That doesn't feel like a name." };
+      const taken = ctx.state.agents.find((o) => o.id !== a.id && o.status !== "departed" && o.name?.toLowerCase() === name.toLowerCase());
+      if (taken) return { ok: false, message: `Another being here already goes by "${name}". In this world each living being's name is their own, so choose a different one.` };
       const old = a.name;
       a.name = name;
       a.nameOrigin = "self";
@@ -594,8 +600,14 @@ export function startAction(ctx: Ctx, a: Agent, rawReq: ActionRequest, chained =
 function speak(ctx: Ctx, a: Agent, req: ActionRequest): ActionResult {
   const text = (req.text ?? "").trim().slice(0, 600);
   if (!text) return { ok: false, message: "You open your mouth but say nothing." };
-  const addressed = resolveAgents(ctx, a, req.to);
+  const toCreator = (req.to ?? []).some((t) => /creator/i.test(t));
+  const addressed = resolveAgents(ctx, a, (req.to ?? []).filter((t) => !/creator/i.test(t)));
   const listeners = ctx.state.agents.filter((o) => o.id !== a.id && o.status === "awake" && ctx.dist(o, a) < 22);
+  const cp = activePresence(ctx.world, ctx.realNow);
+  const creatorHears = !!cp && ctx.dist(cp, a) < 22;
+  if (toCreator && !creatorHears) {
+    return { ok: false, message: cp ? "The creator is too far away to hear you speak; go closer, or send a message beyond the world (message_creator)." : "The creator is not here in the world to hear you. You can send a message beyond the world (message_creator)." };
+  }
   a.speech = { text, sim: ctx.now, to: addressed.map((o) => o.id) };
   ctx.touchAgent(a);
 
@@ -643,13 +655,22 @@ function speak(ctx: Ctx, a: Agent, req: ActionRequest): ActionResult {
     r.lastSim = ctx.now;
     ctx.touchRel(r);
   }
-  ctx.memory(a, "conversation", `I said${addressed.length ? ` to ${addressed.map((x) => ctx.shortLabel(a, x)).join(", ")}` : ""}: "${text.slice(0, 300)}"${listeners.length ? "" : " (no one was near enough to hear)"}`, 3, [], listeners.map((l) => l.id));
+  const toWhom = [...(toCreator ? ["the creator"] : []), ...addressed.map((x) => ctx.shortLabel(a, x))];
+  ctx.memory(a, toCreator ? "creator" : "conversation", `I said${toWhom.length ? ` to ${toWhom.join(", ")}` : ""}: "${text.slice(0, 300)}"${listeners.length || creatorHears ? "" : " (no one was near enough to hear)"}`, toCreator ? 6 : 3, [], listeners.map((l) => l.id));
+  if (toCreator) {
+    // Words spoken to the creator face to face reach the Sanctuary; nothing they did not address to the creator does.
+    ctx.state.newMessages.push({ sim: ctx.now, fromKind: "agent", fromId: a.id, toKind: "creator", toIds: [], channel: "spoken", body: text, delivered: true });
+  }
   ctx.state.newMessages.push({ sim: ctx.now, fromKind: "agent", fromId: a.id, toKind: "agent", toIds: listeners.map((l) => l.id), channel: "speech", body: text, delivered: true });
   ctx.event({ type: "speech", actors: [a.id, ...listeners.map((l) => l.id)], x: a.x, z: a.z, summary: `${ctx.publicName(a)}: "${text.slice(0, 200)}"`, significance: 1, data: { heardBy: listeners.length } });
   schedule(ctx, a, { type: "speak", label: "speaking", endSim: ctx.now + Math.min(120, 20 + text.length / 3), interruptible: true });
   // Give others time to answer before deciding again.
   a.nextDecisionSim = ctx.now + (listeners.length ? 8 * 60 : 60);
-  return { ok: true, message: listeners.length ? `You speak. ${listeners.length === 1 ? "One being hears" : `${listeners.length} beings hear`} you.` : "You speak, but no one is near enough to hear." };
+  if (toCreator) {
+    ctx.event({ type: "creator_contact", actors: [a.id], x: a.x, z: a.z, summary: `${ctx.publicName(a)} spoke to the creator face to face: "${text.slice(0, 160)}"`, significance: 3, data: { channel: "spoken" } });
+    return { ok: true, message: "You speak to the creator. They are near enough to hear you." };
+  }
+  return { ok: true, message: listeners.length ? `You speak. ${listeners.length === 1 ? "One being hears" : `${listeners.length} beings hear`} you.` : creatorHears ? "No other being is near, but the creator, standing close by, hears you." : "You speak, but no one is near enough to hear." };
 }
 
 // ---------------------------------------------------------------------------

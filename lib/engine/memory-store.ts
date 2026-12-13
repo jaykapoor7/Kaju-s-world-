@@ -84,7 +84,7 @@ export class MemoryStore implements Store {
   async undeliveredCreatorMessages(worldId: string): Promise<CreatorInbound[]> {
     return this.messages
       .filter((m) => m.worldId === worldId && m.fromKind === "creator" && !m.delivered)
-      .map((m) => ({ id: m.id, sim: m.sim, toKind: m.toKind as CreatorInbound["toKind"], toIds: m.toIds, channel: m.channel, body: m.body, items: (m.items as Record<string, number>) ?? null }));
+      .map((m) => ({ id: m.id, sim: m.sim, toKind: m.toKind as CreatorInbound["toKind"], toIds: m.toIds, channel: m.channel, body: m.body, items: (m.items as Record<string, number>) ?? null, x: (m as { x?: number }).x ?? null, z: (m as { z?: number }).z ?? null }));
   }
   async commit(s: WorldState) {
     const wid = s.world.id;

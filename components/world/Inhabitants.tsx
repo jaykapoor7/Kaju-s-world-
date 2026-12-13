@@ -9,7 +9,8 @@ import { useWorld, type PubAgent } from "@/lib/client/world-store";
 import { agentLabel } from "@/lib/client/labels";
 
 /** Where each inhabitant is drawn right now (shared with camera and minimap). */
-export const livePos = new Map<string, { x: number; y: number; z: number; heading: number }>();
+import { livePos } from "@/lib/client/walk";
+export { livePos };
 
 export function targetPose(a: PubAgent, sim: number) {
   if (a.action?.path && a.action.path.pts.length > 1) {
@@ -38,6 +39,7 @@ export function Inhabitants({ terrain }: { terrain: Terrain }) {
 function Being({ id, terrain }: { id: string; terrain: Terrain }) {
   const agent = useWorld((s) => s.agents.find((a) => a.id === id))!;
   const selected = useWorld((s) => s.selected === id);
+  const walking = useWorld((s) => !!s.walk);
   const [hover, setHover] = useState(false);
   const ap = agent.appearance;
   const root = useRef<THREE.Group>(null);
@@ -281,13 +283,20 @@ function Being({ id, terrain }: { id: string; terrain: Terrain }) {
         </group>
       </group>
       {near && (speech || hover || selected) && (
-        <Html position={[0, ap.height + 0.55, 0]} center distanceFactor={18} zIndexRange={[9, 0]} style={{ pointerEvents: "none" }}>
+        <Html position={[0, ap.height + 0.55, 0]} center distanceFactor={walking ? undefined : 18} zIndexRange={[9, 0]} style={{ pointerEvents: "none" }}>
           <div className="bubble-wrap">
             {(hover || selected) && <div className="name-tag">{agentLabel(agent)}</div>}
+            {selected && !speech && agent.latestReflection && <div className="thought">{firstSentence(agent.latestReflection)}</div>}
             {speech && <div className="speech">{speech.length > 180 ? speech.slice(0, 177) + "…" : speech}</div>}
           </div>
         </Html>
       )}
     </group>
   );
+}
+
+function firstSentence(t: string) {
+  const m = t.match(/^.{20,}?[.!?](\s|$)/);
+  const out = (m ? m[0] : t).trim();
+  return out.length > 150 ? out.slice(0, 147) + "…" : out;
 }

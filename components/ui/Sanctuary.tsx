@@ -1,4 +1,5 @@
 "use client";
+import { SheetHandle } from "./SheetHandle";
 import { useCallback, useEffect, useState } from "react";
 import { useWorld, creatorCall } from "@/lib/client/world-store";
 import { agentLabel, itemLabel, ago } from "@/lib/client/labels";
@@ -10,7 +11,7 @@ import { useToast } from "./KajuApp";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type M = Record<string, any>;
 
-const CHANNEL_WORDS: Record<string, string> = { message: "A message", letter: "A letter", prayer: "A prayer", petition: "A petition", question: "A question", request: "A request", offering: "An offering", feature_request: "A request for a new capability" };
+const CHANNEL_WORDS: Record<string, string> = { message: "A message", letter: "A letter", prayer: "A prayer", petition: "A petition", question: "A question", request: "A request", offering: "An offering", feature_request: "A request for a new capability", spoken: "Said to you face to face" };
 
 /** The Sanctuary: only what inhabitants genuinely chose to send. */
 export function SanctuaryPanel() {
@@ -54,6 +55,7 @@ export function SanctuaryPanel() {
   const items = (data?.inbound ?? []).filter((m) => filter === "all" || m.channel === filter);
   return (
     <div className="panel glass sanctuary wide">
+      <SheetHandle />
       <div className="panel-head">
         <div>
           <h2>The Sanctuary</h2>

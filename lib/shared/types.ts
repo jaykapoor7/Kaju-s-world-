@@ -47,6 +47,23 @@ export interface World {
   weather: Weather;
   config: WorldConfig;
   region: { name: string; planet?: { lat: number; lon: number } };
+  presence?: CreatorPresence | null;
+}
+
+// The creator walking in the world. Visible presences can be seen and heard
+// by inhabitants; an unseen one is only a camera.
+export interface CreatorPresence {
+  x: number;
+  z: number;
+  visible: boolean;
+  since: number; // real ms when this appearance began
+  real: number; // real ms of the latest position report
+}
+
+export const PRESENCE_TTL_MS = 120_000;
+export function activePresence(w: { presence?: CreatorPresence | null }, realMs = Date.now()) {
+  const p = w.presence;
+  return p && p.visible && realMs - p.real < PRESENCE_TTL_MS ? p : null;
 }
 
 export interface Needs {
@@ -96,6 +113,7 @@ export interface Knowledge {
   places: { name: string; x: number; z: number; note?: string }[];
   resources: Partial<Record<NodeKind | string, { id: number; x: number; z: number }[]>>;
   insights: string[];
+  creatorSeen?: number; // the presence 'since' they last noticed the creator appear
 }
 
 export interface Agent {

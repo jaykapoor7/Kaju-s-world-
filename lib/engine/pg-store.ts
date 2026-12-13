@@ -22,6 +22,7 @@ export function rowToWorld(r: Row): World {
     weather: r.weather,
     config: r.config ?? {},
     region: r.region,
+    presence: r.presence ?? null,
   };
 }
 
@@ -147,7 +148,7 @@ export class PgStore implements Store {
   async undeliveredCreatorMessages(worldId: string): Promise<CreatorInbound[]> {
     const sql = await db();
     const r = await sql`select * from messages where world_id = ${worldId} and from_kind = 'creator' and delivered = false order by id limit 50`;
-    return r.map((m) => ({ id: Number(m.id), sim: m.sim, toKind: m.to_kind, toIds: m.to_ids, channel: m.channel, body: m.body, items: m.items }));
+    return r.map((m) => ({ id: Number(m.id), sim: m.sim, toKind: m.to_kind, toIds: m.to_ids, channel: m.channel, body: m.body, items: m.items, x: m.x, z: m.z }));
   }
 
   async commit(s: WorldState) {

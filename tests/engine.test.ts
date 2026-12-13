@@ -153,3 +153,41 @@ test("budget exhaustion pauses time instead of inventing activity", async () => 
   assert.equal(store.worlds.get("test")!.clock.paused, true);
   assert.equal(store.worlds.get("test")!.pauseReason, "budget");
 });
+
+test("the creator walking in visible form: seen, spoken to in person, and answered", async () => {
+  const store = new MemoryStore();
+  store.addWorld(testWorld());
+  await runGenesis(store, "test", { population: 2, firstName: "Kaju" });
+  const w = store.worlds.get("test")!;
+  let realNow = w.clock.anchorReal + 60_000;
+  const [kaju, other] = store.agents;
+  store.worlds.get("test")!.presence = { x: kaju.x + 6, z: kaju.z, visible: true, since: realNow, real: realNow };
+  const prompts: string[] = [];
+  const llm = fixtureMind((prompt) => {
+    prompts.push(prompt);
+    if (prompt.includes("inhabitant #2") && !prompt.includes("already goes by")) return { reflection: "I like that name.", action: { type: "name_self", name: "Kaju" } };
+    if (prompt.includes("says aloud") && prompt.includes("close enough to speak with")) return { reflection: "It speaks!", action: { type: "speak", to: ["creator"], text: "Who are you?" } };
+    return { reflection: "Waiting.", action: { type: "wait", minutes: 10 } };
+  });
+  let r = await tickWorld(store, "test", { llm, realNow, maxMs: 60000 });
+  assert.equal(r.ran, true, r.note);
+  assert.ok(prompts.some((p) => p.includes("The creator is here in the world in a visible form")), "the creator is perceived");
+  assert.ok(store.events.some((e) => e.type === "creator_seen"), "the sighting is recorded");
+  // Unique names: #2 cannot take a name already borne by a living being.
+  assert.equal(store.agents[1].name, null);
+  assert.ok(store.thoughts.some((t) => t.outcome?.includes("already goes by")));
+
+  // The creator speaks aloud; only those within earshot hear it.
+  const cp = store.worlds.get("test")!.presence!;
+  store.messages.push({ worldId: "test", id: store.messages.length + 1, sim: r.sim ?? 0, fromKind: "creator", fromId: null, toKind: "all", toIds: [], channel: "spoken", body: "I made this valley.", delivered: false, x: cp.x, z: cp.z } as never);
+  for (const a of store.agents) a.nextDecisionSim = 0;
+  realNow += 60_000;
+  store.worlds.get("test")!.presence!.real = realNow;
+  r = await tickWorld(store, "test", { llm, realNow, maxMs: 60000 });
+  const near = store.agents.filter((a) => Math.hypot(a.x - cp.x, a.z - cp.z) < 25);
+  assert.ok(near.length > 0);
+  assert.ok(store.memories.some((m) => m.kind === "creator" && m.content.includes("I made this valley")), "spoken words are remembered");
+  const answered = store.messages.some((m) => m.fromKind === "agent" && m.toKind === "creator" && m.channel === "spoken" && m.body === "Who are you?");
+  assert.ok(answered, "an answer reaches the Sanctuary");
+  void other;
+});
