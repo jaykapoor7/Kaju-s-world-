@@ -8,7 +8,7 @@
 - Supabase free tier allows two active projects; with the creator's approval
   `straypaw-staging` was paused and a dedicated `kajus-world` project created.
 - Inference: AI Gateway on Vercel authenticates with OIDC (no API key). Default
-  decision model `alibaba/qwen3.7-flash`, reflections `deepseek/deepseek-v4-flash`,
+  decision model `alibaba/qwen3.7-flash`, reflections `alibaba/qwen3.5-flash`, fallback `google/gemini-2.5-flash-lite` (the gateway free tier refuses DeepSeek),
   thinking disabled for cost. A daily budget governs speed.
 - Engine: serverless heartbeat with a lease, dirty-tracked commits, and
   validated actions. Tested end-to-end with an in-memory store and a clearly

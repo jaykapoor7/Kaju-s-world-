@@ -4,9 +4,9 @@
 
 import { generateText } from "ai";
 
-export const FALLBACK_MODEL = process.env.KAJU_FALLBACK_MODEL ?? "deepseek/deepseek-v4-flash";
+export const FALLBACK_MODEL = process.env.KAJU_FALLBACK_MODEL ?? "google/gemini-2.5-flash-lite";
 export const DEFAULT_MODEL = process.env.KAJU_MODEL ?? "alibaba/qwen3.7-flash";
-export const REFLECT_MODEL = process.env.KAJU_REFLECT_MODEL ?? "deepseek/deepseek-v4-flash";
+export const REFLECT_MODEL = process.env.KAJU_REFLECT_MODEL ?? "alibaba/qwen3.5-flash";
 
 // USD per token (input, output). Used to keep spending inside the daily budget.
 const PRICES: Record<string, [number, number]> = {
