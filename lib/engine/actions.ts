@@ -257,6 +257,9 @@ export function startAction(ctx: Ctx, a: Agent, rawReq: ActionRequest, chained =
       }
       if (typeof req.x === "number" && typeof req.z === "number") return walk(ctx, a, [req.x, req.z], `walking to (${fmt(req.x)}, ${fmt(req.z)})`, "move_to");
       if (req.direction) return startAction(ctx, a, { ...req, type: "explore" });
+      // "move_to north-east", "towards the river to the east": treat a bare direction as exploring that way.
+      const dirWord = (req.target ?? "").toLowerCase().match(/\b(north-east|north-west|south-east|south-west|northeast|northwest|southeast|southwest|north|south|east|west)\b/)?.[1];
+      if (dirWord) return startAction(ctx, a, { ...req, type: "explore", target: null, direction: dirWord.replace(/^(north|south)(east|west)$/, "$1-$2"), qty: req.qty ?? 60 });
       return { ok: false, message: `You don't know where "${req.target ?? "that"}" is.` };
     }
     case "explore": {

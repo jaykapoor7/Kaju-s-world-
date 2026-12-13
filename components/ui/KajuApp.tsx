@@ -61,7 +61,7 @@ export function KajuApp() {
       {world && !ui.hidden && (
         <>
           <Hud />
-          <Population />
+          {!(selected || ui.panel) || !isNarrow() ? <Population /> : null}
           {ui.minimap && ui.panel !== "sanctuary" && ui.panel !== "society" && <Minimap shifted={!!selected || ui.panel === "history"} />}
           {selected && <FollowPanel key={selected} id={selected} />}
           <InspectCard />
@@ -95,6 +95,8 @@ function Splash({ text }: { text: string }) {
   );
 }
 
+const isNarrow = () => typeof window !== "undefined" && window.innerWidth <= 720;
+
 async function toggleFullscreen() {
   if (document.fullscreenElement) await document.exitFullscreen();
   else await document.documentElement.requestFullscreen?.().catch(() => {});
@@ -125,7 +127,7 @@ function Hud() {
           <div className="world-name">
             {world.kind === "test" ? "Test world" : "Kaju's World"}
           </div>
-          <div className="time">{world.status === "alive" ? `${formatSimTime(sim)} · ${partOfDay(sim)}` : "Before the beginning"}</div>
+          <div className="time">{world.status === "alive" ? <>{formatSimTime(sim)}<span className="hide-narrow"> · {partOfDay(sim)}</span></> : "Before the beginning"}</div>
         </div>
         <div className="sub">
           <span className={`dot ${dotClass}`} title={live ? "live connection" : "polling"} />
@@ -152,10 +154,10 @@ function Hud() {
         <button className={`icon-btn ${ui.minimap ? "on" : ""}`} title="Map (m)" onClick={() => useWorld.getState().setUi({ minimap: !ui.minimap })}>
           <Icon name="map" />
         </button>
-        <button className={`icon-btn ${ui.sound ? "on" : ""}`} title="Ambient sound" onClick={() => useWorld.getState().setUi({ sound: !ui.sound })}>
+        <button className={`icon-btn hide-narrow ${ui.sound ? "on" : ""}`} title="Ambient sound" onClick={() => useWorld.getState().setUi({ sound: !ui.sound })}>
           <Icon name={ui.sound ? "sound" : "mute"} />
         </button>
-        <button className="icon-btn" title="Fullscreen (f)" onClick={() => void toggleFullscreen()}>
+        <button className="icon-btn hide-narrow" title="Fullscreen (f)" onClick={() => void toggleFullscreen()}>
           <Icon name="expand" />
         </button>
         <button className="icon-btn" title="Hide interface (h)" onClick={() => useWorld.getState().setUi({ hidden: true })}>

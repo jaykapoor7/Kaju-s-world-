@@ -163,5 +163,8 @@ textarea.field { min-height: 90px; resize: vertical; font-family: var(--serif); 
   .clock { gap: 8px; padding: 6px 10px; }
   .toolbar { flex-wrap: wrap; justify-content: flex-end; max-width: 210px; }
   .icon-btn { width: 32px; height: 32px; }
+  .hide-narrow { display: none !important; }
+  .clock { flex-direction: column; align-items: flex-start; gap: 2px; }
+  .toolbar { max-width: 150px; }
   .inspect { bottom: 64px; }
 }

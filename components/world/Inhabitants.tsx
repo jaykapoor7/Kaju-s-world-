@@ -281,7 +281,7 @@ function Being({ id, terrain }: { id: string; terrain: Terrain }) {
         </group>
       </group>
       {near && (speech || hover || selected) && (
-        <Html position={[0, ap.height + 0.55, 0]} center distanceFactor={18} zIndexRange={[20, 0]} style={{ pointerEvents: "none" }}>
+        <Html position={[0, ap.height + 0.55, 0]} center distanceFactor={18} zIndexRange={[9, 0]} style={{ pointerEvents: "none" }}>
           <div className="bubble-wrap">
             {(hover || selected) && <div className="name-tag">{agentLabel(agent)}</div>}
             {speech && <div className="speech">{speech.length > 180 ? speech.slice(0, 177) + "…" : speech}</div>}
